@@ -1,6 +1,6 @@
 module github.com/yi-nology/go-gongfeng/cli/gongfeng
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/spf13/cobra v1.10.2

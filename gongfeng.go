@@ -14,7 +14,9 @@ import (
 	"strings"
 	"time"
 
+	retryhttpx "github.com/oekit/concurrency/retry/httpx"
 	oekiterrors "github.com/oekit/pkg/errors"
+	"github.com/oekit/pkg/secretx"
 
 	"github.com/google/go-querystring/query"
 )
@@ -39,8 +41,11 @@ type Client struct {
 	// baseURL 是 API 的基础 URL，包含 /api/v3/ 路径。
 	baseURL *url.URL
 
-	// token 是用于认证的凭据（Private Token 或 OAuth2 access token）。
-	token string
+	// token 是用于认证的凭据（Private Token 或 OAuth2 access token），经
+	// secretx.SecureString XOR 混淆驻留（内存扫描缓解；每请求 Get() 取独立
+	// 副本注入头——上游文档点名「git provider token」即此消费形态）。
+	// WithAnonymous 匿名模式下可为 nil。
+	token *secretx.SecureString
 
 	// tokenHeader 是认证头名称，默认 PRIVATE-TOKEN；WithOAuth2Token 时为
 	// OAUTH-TOKEN。
@@ -158,7 +163,7 @@ func WithAnonymous() ClientOptionFunc {
 // 之后，故 WithOAuth2Token("token") 同样满足校验。
 func WithOAuth2Token(token string) ClientOptionFunc {
 	return func(c *Client) error {
-		c.token = token
+		c.token = secretx.NewSecureString(token)
 		c.tokenHeader = "OAUTH-TOKEN"
 		return nil
 	}
@@ -168,7 +173,7 @@ func WithOAuth2Token(token string) ClientOptionFunc {
 // 时须同时给 WithAnonymous()（session 引导），否则 fail-fast。
 func NewClient(token string, options ...ClientOptionFunc) (*Client, error) {
 	c := &Client{
-		token:          token,
+		token:          secretx.NewSecureString(token),
 		tokenHeader:    "PRIVATE-TOKEN",
 		userAgent:      userAgent,
 		logger:         NewNoopLogger(),
@@ -189,7 +194,7 @@ func NewClient(token string, options ...ClientOptionFunc) (*Client, error) {
 	}
 
 	// token 校验在选项应用之后：匿名模式豁免（session 引导）
-	if strings.TrimSpace(c.token) == "" && !c.anonymous {
+	if (c.token == nil || c.token.Get() == "") && !c.anonymous {
 		return nil, oekiterrors.New("gongfeng: token is required")
 	}
 
@@ -346,8 +351,8 @@ func (c *Client) NewRequest(ctx context.Context, method, path string, body inter
 	u.Path = c.baseURL.Path + unescaped
 
 	reqHeaders := make(http.Header)
-	if c.token != "" {
-		reqHeaders.Set(c.tokenHeader, c.token)
+	if c.token != nil && c.token.Get() != "" {
+		reqHeaders.Set(c.tokenHeader, c.token.Get())
 	}
 	reqHeaders.Set("User-Agent", c.userAgent)
 
@@ -463,26 +468,20 @@ func (c *Client) execute(req *http.Request, v interface{}) (*Response, error) {
 	return response, err
 }
 
-// retryable 判定一次尝试是否值得重放：仅幂等动词；网络错误（execute 未
-// 产出响应）可重试；HTTP 层面仅 429/500/502/503/504 可重试，其余 4xx 不
-// 重放。注意 SDK 约定 HTTP 错误时 resp 与 err 同时非空，故不能以 err 单
-// 独判定。
+// retryable 判定一次尝试是否值得重放：仅幂等动词（写请求永不重放——
+// SDK 特有契约，高于上游原语）；网络错误委托
+// retryhttpx.IsTransportRetryable（ctx 取消/超时不再重试——实修：旧实现
+// 会把调用方主动取消也重试到预算耗尽）；HTTP 层面委托
+// retryhttpx.Retryable（429 + 全 5xx 服务端故障族；403 恒不重试）。注意
+// SDK 约定 HTTP 错误时 resp 与 err 同时非空，故不能以 err 单独判定。
 func (c *Client) retryable(req *http.Request, resp *Response, err error) bool {
 	if req.Method != http.MethodGet && req.Method != http.MethodHead {
 		return false
 	}
 	if resp == nil || resp.Response == nil {
-		return err != nil
+		return err != nil && retryhttpx.IsTransportRetryable(err)
 	}
-	switch resp.StatusCode {
-	case http.StatusTooManyRequests,
-		http.StatusInternalServerError,
-		http.StatusBadGateway,
-		http.StatusServiceUnavailable,
-		http.StatusGatewayTimeout:
-		return true
-	}
-	return false
+	return retryhttpx.Retryable(resp.StatusCode)
 }
 
 // retryDelay 计算下一次尝试前的等待时长：响应携带 Retry-After 时

@@ -17,8 +17,19 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go build ./...
-      - run: go test ./...
+      - name: build and test (race)
+        run: |
+          GOWORK=off go build ./...
+          GOWORK=off go test -race ./...
+      - name: lint
+        if: runner.os == 'Linux'
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.14.0
+      - name: govulncheck
+        if: runner.os == 'Linux'
+        run: |
+          GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   cli:
     strategy:
@@ -30,8 +41,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: cli/gongfeng/go.mod
-      - name: build and test cli module
+      - name: build and test (race)
         working-directory: cli/gongfeng
         run: |
           GOWORK=off go build ./...
-          GOWORK=off go test ./...
+          GOWORK=off go test -race ./...
+      - name: lint
+        if: runner.os == 'Linux'
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.14.0
+          working-directory: cli/gongfeng

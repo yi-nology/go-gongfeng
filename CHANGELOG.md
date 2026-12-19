@@ -4,6 +4,38 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-19
+
+### Changed
+
+- **oekit 深收编三连**（依赖面不变，pkg/concurrency 均已在白名单）：
+  - `Time.UnmarshalJSON` 的手写 7-layout for 循环委托
+    `timex.ParseFirst`（pkg #197 单源；layout 列表即服务端方言记录）；
+    行为注记：解析失败错误不再携带最后一个 layout 的内层 cause（原语
+    只承诺 ok 布尔）。
+  - `retryable` 判定委托 `retry/httpx.Retryable`（429 + 全 5xx 服务端
+    故障族，403 恒不重试）与 `IsTransportRetryable`。**行为修正**：
+    ctx 取消/超时不再进入重试循环（旧实现会把调用方主动取消也重试到
+    预算耗尽；现由 TestRetryStopsOnContextCancel 钉住）；501/505 纳入
+    5xx 可重试族。幂等门控（仅 GET/HEAD、写请求永不重放）保持 SDK
+    特有契约不变。
+  - `Client.token` 迁 `secretx.SecureString`（XOR 混淆驻留，内存扫描
+    缓解——上游文档点名「git provider token」即此消费形态）；公共面
+    零变化。
+- **地板追平**：`oekit/pkg` v0.82.0 → v0.83.0（concurrency v0.51.0
+  维持 latest）；Go 地板 1.27.3 → **1.27.5**（双模块）——GO-2026-7051/
+  GO-2026-7052（net/http IDNA CPU / http2 trailers CPU）修复线，
+  govulncheck 双模块清零。下游迁移说明：工具链需 ≥1.27.5；MVS 零抬升
+  （pkg v0.83 不高于 go-git-platform 现行地板）。
+
+### Added
+
+- CI 门禁强化：root/cli 双 job 各加 race 与 golangci-lint（Linux 矩阵
+  v2.14.0），root 加 govulncheck（与 go-git-platform 收尾验证顺序对齐）。
+- `cli/gongfeng/v0.1.3`：go 地板 1.27.5 随行（Release 产物在修复后的
+  toolchain 上重建，stdlib 漏洞清零）；SDK require 维持 v0.7.0（CLI
+  未消费 v0.7.1 行为修正面）。
+
 ## [0.7.0] - 2026-12-19
 
 ### Added

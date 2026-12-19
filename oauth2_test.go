@@ -227,8 +227,8 @@ func TestWithOAuth2TokenSatisfiesEmptyTokenValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewClient with empty token + WithOAuth2Token: %v", err)
 	}
-	if c.token != "oa_tok" || c.tokenHeader != "OAUTH-TOKEN" {
-		t.Fatalf("token=%q tokenHeader=%q, want oa_tok/OAUTH-TOKEN", c.token, c.tokenHeader)
+	if c.token == nil || c.token.Get() != "oa_tok" || c.tokenHeader != "OAUTH-TOKEN" {
+		t.Fatalf("tokenHeader=%q, want OAUTH-TOKEN with matching token", c.tokenHeader)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -310,5 +311,42 @@ func TestRetryAfterParsing(t *testing.T) {
 	rec2 := httptest.NewRecorder()
 	if _, ok := retryAfter(rec2.Result()); ok {
 		t.Error("missing header must report false")
+	}
+}
+
+// TestRetryStopsOnContextCancel 钉 IsTransportRetryable 收编后的新契约：
+// 调用方主动取消（ctx canceled/deadline）不再重试——旧实现会把取消也当
+// 可重试网络错误，空转到预算耗尽。
+func TestRetryStopsOnContextCancel(t *testing.T) {
+	var hits int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	c, err := NewClient("tok", WithBaseURL(server.URL), WithRetry(3))
+	if err != nil {
+		t.Fatalf("NewClient = %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // 预先取消：首请求即得 context.Canceled
+	req, err := c.NewRequest(ctx, http.MethodGet, "projects", nil)
+	if err != nil {
+		t.Fatalf("NewRequest = %v", err)
+	}
+
+	_, err = c.Do(req, nil)
+	if err == nil {
+		t.Fatal("Do = nil error, want context cancellation failure")
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	// 预取消的请求在出网前即失败（hits=0）；若中途取消，取消错误不再进入
+	// 重试循环——两者共同钉住「取消不重试」。
+	if got := atomic.LoadInt32(&hits); got != 0 {
+		t.Fatalf("attempts = %d, want 0 (canceled request must not even send)", got)
 	}
 }

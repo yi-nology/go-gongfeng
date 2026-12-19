@@ -3,10 +3,24 @@ package gongfeng
 import (
 	"fmt"
 	"time"
+
+	"github.com/oekit/pkg/timex"
 )
 
 // timeLayout 是工蜂 API 返回的时间格式。
 const timeLayout = "2006-01-02T15:04:05+08:00"
+
+// timeLayouts 是工蜂 API 时间字段的已知服务端方言（按优先序），
+// 解析委托 oekit timex.ParseFirst（#197 单源）。
+var timeLayouts = []string{
+	"2006-01-02T15:04:05+08:00",
+	"2006-01-02T15:04:05+0000",
+	"2006-01-02T15:04:05-0700",
+	"2006-01-02T15:04:05Z",
+	"2006-01-02T15:04:05.000+08:00",
+	time.RFC3339,
+	"2006-01-02",
+}
 
 // Time 是工蜂 API 中使用的时间类型。
 // 它封装了 time.Time 并提供了自定义的 JSON 序列化/反序列化，
@@ -24,7 +38,8 @@ func (t Time) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON 实现 json.Unmarshaler 接口。
-// 支持解析多种时间格式。
+// 支持解析多种时间格式（委托 oekit timex.ParseFirst 按序尝试、首命中
+// 即返回；全部失败报错不含内层 cause——原语只承诺 ok 布尔）。
 func (t *Time) UnmarshalJSON(data []byte) error {
 	str := string(data)
 	if str == "null" || str == `""` {
@@ -36,28 +51,12 @@ func (t *Time) UnmarshalJSON(data []byte) error {
 		str = str[1 : len(str)-1]
 	}
 
-	// 尝试多种时间格式
-	layouts := []string{
-		"2006-01-02T15:04:05+08:00",
-		"2006-01-02T15:04:05+0000",
-		"2006-01-02T15:04:05-0700",
-		"2006-01-02T15:04:05Z",
-		"2006-01-02T15:04:05.000+08:00",
-		time.RFC3339,
-		"2006-01-02",
+	parsed, ok := timex.ParseFirst(str, timeLayouts...)
+	if !ok {
+		return fmt.Errorf("gongfeng: cannot parse time %q", data)
 	}
-
-	var parseErr error
-	for _, layout := range layouts {
-		parsed, err := time.Parse(layout, str)
-		if err == nil {
-			t.Time = parsed
-			return nil
-		}
-		parseErr = err
-	}
-
-	return fmt.Errorf("gongfeng: cannot parse time %q: %w", string(data), parseErr)
+	t.Time = parsed
+	return nil
 }
 
 // String 实现 fmt.Stringer 接口。
