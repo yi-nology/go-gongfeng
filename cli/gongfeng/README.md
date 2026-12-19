@@ -160,22 +160,21 @@ make fmt              # gofmt -w + goimports -w
 make ci               # 本地复现 CI：lint + test + build
 make tidy             # go mod tidy
 make clean            # 清理构建产物
-make release-check    # 校验 .goreleaser.yml
-make release-snapshot # 本地快照构建到 dist/
+make ci 目标含 build；发布由 tag 触发的 cli-release workflow 完成
 ```
 
 `make ci` 依次跑 `gofmt` / `goimports` / `go vet` / `golangci-lint` / `go test -race`（含覆盖率）/ `go build`。CI 由 [.github/workflows/ci.yml](.github/workflows/ci.yml) 定义，push / PR 到 main 时并行运行 build、test、lint 三个 Job。
 
 ## 发布
 
-推送 `cli/gongfeng/v*` tag 时 [.github/workflows/cli-release.yml](../../.github/workflows/cli-release.yml) 通过 [GoReleaser](https://goreleaser.com) 构建并发布到 GitHub Releases：
+推送 `cli/gongfeng/v*` tag 时 [.github/workflows/cli-release.yml](../../.github/workflows/cli-release.yml) 手写发布流水线（6 二进制 + SBOM + checksums + provenance，`--latest=false` 不抢父仓 Latest 徽标；嵌套 tag 走 monorepo 剥前缀，OSS goreleaser 不支持故不用 goreleaser）发布到 GitHub Releases：
 
 ```bash
 git tag cli/gongfeng/v0.1.0
 git push origin cli/gongfeng/v0.1.0
 ```
 
-产物：`gongfeng_<version>_linux_x86_64.tar.gz`、`gongfeng_<version>_macos_arm64.tar.gz`、`gongfeng_<version>_windows_x86_64.zip`、`checksums.txt`（SHA-256）。配置见 [.goreleaser.yml](.goreleaser.yml)，本地试跑 `make release-snapshot`。
+产物：6 平台裸二进制（linux/darwin/windows × amd64/arm64）+ SBOM（CycloneDX）+ checksums.txt（SHA-256）+ build provenance attestation。
 
 ## 许可证
 

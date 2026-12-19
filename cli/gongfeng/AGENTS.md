@@ -120,8 +120,6 @@ make ci               # lint + test + build (local CI equivalent)
 make coverage         # HTML coverage report
 make tidy             # go mod tidy
 make clean            # remove build artifacts
-make release-check    # validate .goreleaser.yml
-make release-snapshot # local cross-platform build
 ```
 
 CI (`.github/workflows/ci.yml`) runs on push/PR to `main`: three parallel jobs — **Build** (`go build`), **Unit Test** (`go test -race` + coverage), **Lint** (gofmt, goimports, `go vet`, golangci-lint v2 via `.golangci.yml`). Releases are triggered by `v*` tags via GoReleaser.

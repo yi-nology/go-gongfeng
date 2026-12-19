@@ -2,7 +2,7 @@ BINARY_NAME=gongfeng
 VERSION=$(shell git describe --tags --always --dirty)
 LDFLAGS=-ldflags "-X github.com/yi-nology/go-gongfeng/cli/gongfeng/internal/cmd.Version=$(VERSION)"
 
-.PHONY: all build test lint fmt fmt-check vet golangci-lint coverage install tidy ci release-snapshot release-check clean
+.PHONY: all build test lint fmt fmt-check vet golangci-lint coverage install tidy ci clean
 
 all: lint test build
 
@@ -58,16 +58,6 @@ tidy:
 
 # ci 目标用于本地完整复现 CI 流程
 ci: lint test build
-
-# release-check 校验 .goreleaser.yml 配置合法性
-release-check:
-	@command -v goreleaser >/dev/null 2>&1 || go install github.com/goreleaser/goreleaser/v2@latest
-	goreleaser check
-
-# release-snapshot 在本地生成一个未发布的快照构建（不打 tag、不上传），用于在打 tag 前验证产物
-release-snapshot:
-	@command -v goreleaser >/dev/null 2>&1 || go install github.com/goreleaser/goreleaser/v2@latest
-	goreleaser release --snapshot --clean
 
 clean:
 	rm -f $(BINARY_NAME) coverage.out coverage.html

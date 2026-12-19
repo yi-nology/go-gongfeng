@@ -1,3 +1,7 @@
+# CLI 独立模块发布（嵌套模块 github.com/yi-nology/go-gongfeng/cli/gongfeng，
+# cli/gongfeng/vX.Y.Z 标签；对齐 go-git-platform 的 mcp-release 家法：
+# 嵌套 tag + 手写构建 + gh release --latest=false，不用 goreleaser——
+# OSS 版不支持 monorepo tag_prefix（Pro-only））。
 name: cli release
 
 on:
@@ -6,25 +10,142 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: cli-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
+    name: Release
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
-      GOWORK: "off"
+      GOWORK: 'off'
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - name: Set up Go
+        uses: actions/setup-go@v5
         with:
           go-version-file: cli/gongfeng/go.mod
-      - name: Extract version for nested module tag
-        run: echo "GORELEASER_CURRENT_TAG=${GITHUB_REF_NAME##*/}" >> "$GITHUB_ENV"
-      - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+          cache: true
+          cache-dependency-path: cli/gongfeng/go.sum
+
+      - name: Verify tag commit is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::cli release tags must point at a commit on main"
+            exit 1
+          fi
+
+      - name: Resolve version
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          ver="${tag#cli/gongfeng/}"
+          sdk="$(awk '$1=="github.com/yi-nology/go-gongfeng"{print $2; exit}' cli/gongfeng/go.mod)"
+          if [ -z "$sdk" ]; then
+            echo "::error::cli/go.mod does not require the parent SDK"
+            exit 1
+          fi
+          {
+            echo "tag=${tag}"
+            echo "version=${ver}"
+            echo "sdk=${sdk}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify SDK dependency resolves (proxy propagation retry)
+        working-directory: cli/gongfeng
+        run: |
+          sdk="${{ steps.version.outputs.sdk }}"
+          case "$sdk" in
+            v*) ;;
+            *) echo "::error::SDK require ${sdk} is not a version"; exit 1 ;;
+          esac
+          for i in 1 2 3 4 5; do
+            if go mod download "github.com/yi-nology/go-gongfeng@${sdk}"; then
+              exit 0
+            fi
+            echo "::warning::SDK ${sdk} proxy propagation race (attempt $i/5), retrying in 20s"
+            sleep 20
+          done
+          echo "::error::SDK ${sdk} does not resolve"
+          exit 1
+
+      - name: Tidy check
+        working-directory: cli/gongfeng
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+      - name: Vet
+        working-directory: cli/gongfeng
+        run: go vet ./...
+
+      - name: Test
+        working-directory: cli/gongfeng
+        run: go test -race -count=1 ./...
+
+      - name: Build 6 targets
+        run: |
+          mkdir -p dist
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${t%%/*}"; arch="${t##*/}"
+            out="dist/gongfeng_${os}_${arch}"
+            [ "$os" = "windows" ] && out="${out}.exe"
+            (cd cli/gongfeng && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X github.com/yi-nology/go-gongfeng/cli/gongfeng/internal/cmd.Version=${{ steps.version.outputs.version }}" -o "../../${out}" .)
+          done
+
+      - name: SBOM (CycloneDX over built binaries)
+        uses: anchore/sbom-action@v0
         with:
-          args: release --clean
-          workdir: cli/gongfeng
+          path: dist
+          format: cyclonedx-json
+          output-file: dist/gongfeng-sbom.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Checksums
+        run: cd dist && sha256sum -- * > checksums.txt
+
+      - name: Verify go install @version
+        run: |
+          ver="${{ steps.version.outputs.version }}"
+          for i in 1 2 3 4 5; do
+            if go install "github.com/yi-nology/go-gongfeng/cli/gongfeng@${ver}"; then
+              "$(go env GOPATH)/bin/gongfeng" --help >/dev/null && exit 0
+            fi
+            echo "::warning::cli/gongfeng@${ver} proxy propagation race (attempt $i/5), retrying in 20s"
+            sleep 20
+          done
+          echo "::error::go install @${ver} failed after 5 attempts"
+          exit 1
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*
+
+      - name: Create release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          ver="${{ steps.version.outputs.version }}"
+          sdk="${{ steps.version.outputs.sdk }}"
+          {
+            echo "CLI 独立模块发布 ${tag}。"
+            echo ""
+            echo "模块路径：\`github.com/yi-nology/go-gongfeng/cli/gongfeng\`"
+            echo "SDK 依赖：\`github.com/yi-nology/go-gongfeng ${sdk}\`"
+            echo ""
+            echo "安装：\`go install github.com/yi-nology/go-gongfeng/cli/gongfeng@${ver}\`"
+          } > release-notes.md
+          gh release create "${tag}" dist/* --title "${tag}" --notes-file release-notes.md --latest=false

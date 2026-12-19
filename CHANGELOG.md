@@ -33,8 +33,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   报错不静默连错站）、`skill init` 向 10 种 AI 工具目录写 SKILL.md、
   反射覆盖测试钉住「SDK 全部 option 字段 ⇔ CLI flag」；命令面覆盖
   v0.7.0 SDK 全量（branch 保护族 8 条 / stats(tloc) 族 7 条 /
-  auth oauth2-token + authorize-url / 全局 `--oauth-token`）；GoReleaser 发
-  `cli/gongfeng/v*` 版本线（6 二进制 + checksums）。
+  auth oauth2-token + authorize-url / 全局 `--oauth-token`）；发版走
+  `cli/gongfeng/v*` 标签 + 手写发布流水线（6 二进制 + SBOM + checksums +
+  provenance，`--latest=false`；OSS goreleaser 不支持 monorepo tag 剥前缀
+  故不采用）。注记：`cli/gongfeng/v0.1.0`/`v0.1.1` 为仅模块版本
+  （GoReleaser 两次失败后转手写流水线，无 GitHub Release 资产）。
 - 仓库基建：AGENTS.md（权威规范：依赖白名单/wire 契约纪律/双模块两阶段
   发布纪律/CLI 三面同源规则）、Makefile（check/check-cli）、go.work、
   CI 双模块化（GOWORK=off 分模块）、API 金样测试
