@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: cli/gongfeng/go.mod
+      - name: Extract version for nested module tag
+        run: echo "GORELEASER_CURRENT_TAG=${GITHUB_REF_NAME##*/}" >> "$GITHUB_ENV"
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:
