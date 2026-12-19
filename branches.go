@@ -161,6 +161,12 @@ type ProtectBranchOptions struct {
 	DevelopersCanMerge *bool `json:"developers_can_merge,omitempty"`
 	PushAccessLevel    *int  `json:"push_access_level,omitempty"`
 	MergeAccessLevel   *int  `json:"merge_access_level,omitempty"`
+	// 以下两字段官方文档 PUT protect 未列（文档只载 developers_can_*/access
+	// level），但下游 adapter 面的 wire 实测在发（go-git-platform extras
+	// 历史形态）；SDK 按镜像补全表达力，服务端忽略与否由 live 实证裁决
+	// （open item）。
+	AllowForcePush            *bool `json:"allow_force_push,omitempty"`
+	CodeOwnerApprovalRequired *bool `json:"code_owner_approval_required,omitempty"`
 }
 
 // ProtectBranch 将分支设为保护分支。
@@ -198,9 +204,11 @@ func (s *BranchesService) UnprotectBranch(ctx context.Context, pid interface{}, 
 // ProtectedBranchMember 表示保护分支成员（access_level：20=REPORTER /
 // 30=DEVELOPER / 40=MASTER）。
 type ProtectedBranchMember struct {
-	ID          int `json:"id,omitempty"`
-	UserID      int `json:"user_id,omitempty"`
-	AccessLevel int `json:"access_level,omitempty"`
+	ID          int    `json:"id,omitempty"`
+	UserID      int    `json:"user_id,omitempty"`
+	Username    string `json:"username,omitempty"`
+	Name        string `json:"name,omitempty"`
+	AccessLevel int    `json:"access_level,omitempty"`
 }
 
 // AddProtectedBranchMemberOptions 表示 AddProtectedBranchMember 的参数。

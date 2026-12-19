@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -278,5 +280,50 @@ func TestGetBranchLifecycleByTag(t *testing.T) {
 	}
 	if len(lifecycle) != 1 || lifecycle[0].RefName != "v1.0.0" {
 		t.Fatalf("unexpected lifecycle: %+v", lifecycle)
+	}
+}
+
+// TestProtectBranchExtendedFields 钉镜像补全面：allow_force_push 与
+// code_owner_approval_required（官方文档 PUT protect 未列、下游 adapter
+// wire 实测在发）进 JSON body；成员列表响应解 username/name。
+func TestProtectBranchExtendedFields(t *testing.T) {
+	var gotBody map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v3/projects/1/repository/branches/main/protect", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut {
+			t.Errorf("method = %s, want PUT", r.Method)
+		}
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &gotBody)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	})
+	mux.HandleFunc("/api/v3/projects/1/branches/protected/main/members", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"id":1,"user_id":7,"username":"u1","name":"User One","access_level":40}]`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c, err := NewClient("tok", WithBaseURL(srv.URL))
+	if err != nil {
+		t.Fatalf("NewClient = %v", err)
+	}
+	if _, err := c.Branches.ProtectBranch(context.Background(), 1, "main", &ProtectBranchOptions{
+		AllowForcePush:            Ptr(true),
+		CodeOwnerApprovalRequired: Ptr(true),
+	}); err != nil {
+		t.Fatalf("ProtectBranch = %v", err)
+	}
+	if gotBody["allow_force_push"] != true || gotBody["code_owner_approval_required"] != true {
+		t.Fatalf("body = %v, want both extended fields true", gotBody)
+	}
+
+	members, _, err := c.Branches.ListProtectedBranchMembers(context.Background(), 1, "main", nil)
+	if err != nil {
+		t.Fatalf("ListProtectedBranchMembers = %v", err)
+	}
+	if len(members) != 1 || members[0].Username != "u1" || members[0].Name != "User One" {
+		t.Fatalf("members = %+v, want username/name decoded", members)
 	}
 }

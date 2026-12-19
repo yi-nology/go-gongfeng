@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-20
+
+### Changed
+
+- **保护分支 typed 面镜像补全**（下游 go-git-platform extras raw 面 wire
+  实测在发、官方文档 PUT protect 未列的两字段按镜像补全表达力）：
+  `ProtectBranchOptions` 增 `AllowForcePush` /
+  `CodeOwnerApprovalRequired`（bool 指针，omitempty——服务端忽略与否
+  留 live 实证 open item）；`ProtectedBranchMember` 增 `Username` /
+  `Name`（响应镜像）。additive，零破坏。
+
 ## [0.7.1] - 2026-12-19
 
 ### Changed
