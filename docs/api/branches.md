@@ -273,3 +273,177 @@ See merge request !7",
     "path_reviewer_rules": ""
 }
 ```
+
+---
+
+## 保护分支设置与分支生命周期
+
+> 2026-12-19 与 live 官方文档对齐（此前镜像缺此节）。
+
+### 设置保护分支
+
+将分支设为保护分支。`push_access_level` / `merge_access_level` 有值时覆盖
+`developers_can_push` / `developers_can_merge` 布尔开关。
+
+```
+PUT /api/v3/projects/:id/repository/branches/:branch/protect
+```
+
+**参数:**
+
+| 参数                   | 类型               | 描述                                                      |
+| --------------------- | ----------------- | -------------------------------------------------------- |
+| id                    | integer 或 string  | id = 项目唯一标识或NAMESPACE_PATH/PROJECT_PATH            |
+| branch                | string            | 分支名                                                    |
+| developers_can_push   | boolean（可选）    | 开发者是否可推送                                          |
+| developers_can_merge  | boolean（可选）    | 开发者是否可合并                                          |
+| push_access_level     | integer（可选）    | 推送权限等级（0/30/40），有值时覆盖 developers_can_push    |
+| merge_access_level    | integer（可选）    | 合并权限等级（0/30/40），有值时覆盖 developers_can_merge   |
+
+**返回值:**
+
+`200 OK`（无响应体）
+
+### 取消分支保护
+
+取消项目版本库某个分支的保护状态。
+
+```
+PUT /api/v3/projects/:id/repository/branches/:branch/unprotect
+```
+
+**参数:**
+
+| 参数       | 类型                | 描述                                        |
+| ---------- | ------------------ | ----------------------------------------- |
+| id         | integer 或 string   | id = 项目唯一标识或NAMESPACE_PATH/PROJECT_PATH   |
+| branch     | string             | 分支名                                       |
+
+**返回值:**
+
+`200 OK`（无响应体）
+
+### 保护分支添加成员
+
+为保护分支添加成员。`access_level` 取值 20=REPORTER / 30=DEVELOPER /
+40=MASTER，不得低于 20 或高于 40。
+
+```
+POST /api/v3/projects/:id/branches/protected/:branch/members
+```
+
+**参数:**
+
+| 参数          | 类型                | 描述                                        |
+| ------------- | ------------------ | ----------------------------------------- |
+| id            | integer 或 string   | id = 项目唯一标识或NAMESPACE_PATH/PROJECT_PATH   |
+| branch        | string             | 分支名                                       |
+| user_id       | integer            | 成员用户 ID                                  |
+| access_level  | integer            | 权限等级（20/30/40）                          |
+
+**返回值:**
+
+`201 Created`（无响应体）
+
+### 保护分支成员列表
+
+返回保护分支的成员列表，支持分页。
+
+```
+GET /api/v3/projects/:id/branches/protected/:branch/members
+```
+
+**参数:**
+
+| 参数       | 类型                | 描述                                        |
+| ---------- | ------------------ | ----------------------------------------- |
+| id         | integer 或 string   | id = 项目唯一标识或NAMESPACE_PATH/PROJECT_PATH   |
+| branch     | string             | 分支名                                       |
+| page       | integer（可选）     | 分页（默认值：1）                             |
+| per_page   | integer（可选）     | 默认页面大小（默认：20，最大：100）            |
+
+**返回值:**
+
+```json
+[
+  {
+    "id": 1,
+    "user_id": 1001,
+    "access_level": 40
+  }
+]
+```
+
+### 编辑保护分支成员权限
+
+修改保护分支指定成员的权限等级（20/30/40）。
+
+```
+PUT /api/v3/projects/:id/branches/protected/:branch/members/:user_id
+```
+
+**参数:**
+
+| 参数          | 类型                | 描述                                        |
+| ------------- | ------------------ | ----------------------------------------- |
+| id            | integer 或 string   | id = 项目唯一标识或NAMESPACE_PATH/PROJECT_PATH   |
+| branch        | string             | 分支名                                       |
+| user_id       | integer            | 成员用户 ID                                  |
+| access_level  | integer            | 权限等级（20/30/40）                          |
+
+**返回值:**
+
+`200 OK`（无响应体）
+
+### 删除保护分支成员
+
+移除保护分支的指定成员。
+
+```
+DELETE /api/v3/projects/:id/branches/protected/:branch/members/:user_id
+```
+
+**参数:**
+
+| 参数       | 类型                | 描述                                        |
+| ---------- | ------------------ | ----------------------------------------- |
+| id         | integer 或 string   | id = 项目唯一标识或NAMESPACE_PATH/PROJECT_PATH   |
+| branch     | string             | 分支名                                       |
+| user_id    | integer            | 成员用户 ID                                  |
+
+**返回值:**
+
+`200 OK`（无响应体）
+
+### 分支生命周期
+
+查询分支（或 Tag）的生命周期：创建者、删除者、最后推送人与对应时间。
+`branch_name` 与 `tag_name` 互斥——`tag_name` 仅在 `branch_name` 为空时生效。
+
+```
+GET /api/v3/projects/:id/tloc/branch/lifecycle
+```
+
+**参数:**
+
+| 参数         | 类型                | 描述                                            |
+| ------------ | ------------------ | ---------------------------------------------- |
+| id           | integer 或 string   | id = 项目唯一标识或NAMESPACE_PATH/PROJECT_PATH       |
+| branch_name  | string（可选）      | 分支名（与 tag_name 互斥，填写时优先生效）           |
+| tag_name     | string（可选）      | Tag 名（仅在 branch_name 为空时生效）               |
+
+**返回值:**
+
+```json
+[
+  {
+    "creator": "git_user1",
+    "ref_name": "release/1.0",
+    "create_date": "2026-01-01T06:18:54+0000",
+    "delete_user": "",
+    "delete_date": null,
+    "last_pusher": "git_user2",
+    "last_push_date": "2026-02-01T07:00:00+0000"
+  }
+]
+```

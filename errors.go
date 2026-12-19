@@ -2,10 +2,11 @@ package gongfeng
 
 import (
 	"errors"
-	oekiterrors "github.com/oekit/pkg/errors"
 	"net/http"
-	"strconv"
 	"time"
+
+	retryhttpx "github.com/oekit/concurrency/retry/httpx"
+	oekiterrors "github.com/oekit/pkg/errors"
 )
 
 // StatusCode 从错误链中提取 HTTP 状态码：err（或其包装链）携带
@@ -42,30 +43,15 @@ func IsRateLimited(err error) bool {
 	return ok && code == http.StatusTooManyRequests
 }
 
-// retryAfter 从 429/503 响应里解析 Retry-After：支持 RFC 9110 的两种
-// 形式——delay-seconds 与 HTTP-date（http.ParseTime，取「等到该时刻」
-// 的差值）；缺失、非法、负数秒或已过去的日期都返回 false（调用方回
-// 落本地指数退避）。
+// retryAfter 从 429/503 响应里解析 Retry-After：委托 oekit concurrency
+// retry/httpx.ParseRetryAfter（RFC 9110 双形态单源；秒数含 "0"、HTTP-date
+// 过去/恰为 now 钳 0 但 ok=true——「已过期 = 立即重试」的 RFC 口径；负数
+// 秒与溢出值拒绝，缺失/非法回落本地指数退避）。
 func retryAfter(r *http.Response) (time.Duration, bool) {
 	if r == nil {
 		return 0, false
 	}
-	v := r.Header.Get("Retry-After")
-	if v == "" {
-		return 0, false
-	}
-	if sec, err := strconv.Atoi(v); err == nil {
-		if sec < 0 {
-			return 0, false
-		}
-		return time.Duration(sec) * time.Second, true
-	}
-	if t, err := http.ParseTime(v); err == nil {
-		if d := time.Until(t); d > 0 {
-			return d, true
-		}
-	}
-	return 0, false
+	return retryhttpx.ParseRetryAfter(r.Header.Get("Retry-After"), time.Now())
 }
 
 // errRetryExhausted 在重试预算耗尽后返回的哨兵包装：cause 是最后一次的

@@ -152,3 +152,178 @@ func (s *BranchesService) GetProtectedBranch(ctx context.Context, pid interface{
 
 	return &pb, resp, nil
 }
+
+// ProtectBranchOptions 表示 ProtectBranch 的可选参数。
+// push_access_level / merge_access_level（0/30/40）有值时覆盖
+// developers_can_push / developers_can_merge。
+type ProtectBranchOptions struct {
+	DevelopersCanPush  *bool `json:"developers_can_push,omitempty"`
+	DevelopersCanMerge *bool `json:"developers_can_merge,omitempty"`
+	PushAccessLevel    *int  `json:"push_access_level,omitempty"`
+	MergeAccessLevel   *int  `json:"merge_access_level,omitempty"`
+}
+
+// ProtectBranch 将分支设为保护分支。
+func (s *BranchesService) ProtectBranch(ctx context.Context, pid interface{}, branch string, opts *ProtectBranchOptions) (*Response, error) {
+	project, err := parseID(pid)
+	if err != nil {
+		return nil, err
+	}
+	u := fmt.Sprintf("projects/%s/repository/branches/%s/protect", project, pathEscape(branch))
+
+	req, err := s.client.NewRequest(ctx, http.MethodPut, u, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.client.Do(req, nil)
+}
+
+// UnprotectBranch 取消分支保护。
+func (s *BranchesService) UnprotectBranch(ctx context.Context, pid interface{}, branch string) (*Response, error) {
+	project, err := parseID(pid)
+	if err != nil {
+		return nil, err
+	}
+	u := fmt.Sprintf("projects/%s/repository/branches/%s/unprotect", project, pathEscape(branch))
+
+	req, err := s.client.NewRequest(ctx, http.MethodPut, u, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.client.Do(req, nil)
+}
+
+// ProtectedBranchMember 表示保护分支成员（access_level：20=REPORTER /
+// 30=DEVELOPER / 40=MASTER）。
+type ProtectedBranchMember struct {
+	ID          int `json:"id,omitempty"`
+	UserID      int `json:"user_id,omitempty"`
+	AccessLevel int `json:"access_level,omitempty"`
+}
+
+// AddProtectedBranchMemberOptions 表示 AddProtectedBranchMember 的参数。
+type AddProtectedBranchMemberOptions struct {
+	UserID      *int `json:"user_id" url:"user_id"`
+	AccessLevel *int `json:"access_level" url:"access_level"`
+}
+
+// ListProtectedBranchMembersOptions 表示 ListProtectedBranchMembers 的可选参数。
+type ListProtectedBranchMembersOptions struct {
+	ListOptions
+}
+
+// AddProtectedBranchMember 为保护分支添加成员。
+func (s *BranchesService) AddProtectedBranchMember(ctx context.Context, pid interface{}, branch string, opts *AddProtectedBranchMemberOptions) (*Response, error) {
+	project, err := parseID(pid)
+	if err != nil {
+		return nil, err
+	}
+	u := fmt.Sprintf("projects/%s/branches/protected/%s/members", project, pathEscape(branch))
+
+	req, err := s.client.NewRequest(ctx, http.MethodPost, u, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.client.Do(req, nil)
+}
+
+// ListProtectedBranchMembers 获取保护分支的成员列表。
+func (s *BranchesService) ListProtectedBranchMembers(ctx context.Context, pid interface{}, branch string, opts *ListProtectedBranchMembersOptions) ([]*ProtectedBranchMember, *Response, error) {
+	project, err := parseID(pid)
+	if err != nil {
+		return nil, nil, err
+	}
+	u := fmt.Sprintf("projects/%s/branches/protected/%s/members", project, pathEscape(branch))
+
+	req, err := s.client.NewRequest(ctx, http.MethodGet, u, opts)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var members []*ProtectedBranchMember
+	resp, err := s.client.Do(req, &members)
+	if err != nil {
+		return nil, resp, err
+	}
+
+	return members, resp, nil
+}
+
+// EditProtectedBranchMemberOptions 表示 EditProtectedBranchMember 的参数。
+type EditProtectedBranchMemberOptions struct {
+	AccessLevel *int `json:"access_level" url:"access_level"`
+}
+
+// EditProtectedBranchMember 编辑保护分支成员的权限等级。
+func (s *BranchesService) EditProtectedBranchMember(ctx context.Context, pid interface{}, branch string, userID int, opts *EditProtectedBranchMemberOptions) (*Response, error) {
+	project, err := parseID(pid)
+	if err != nil {
+		return nil, err
+	}
+	u := fmt.Sprintf("projects/%s/branches/protected/%s/members/%d", project, pathEscape(branch), userID)
+
+	req, err := s.client.NewRequest(ctx, http.MethodPut, u, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.client.Do(req, nil)
+}
+
+// DeleteProtectedBranchMember 删除保护分支的指定成员。
+func (s *BranchesService) DeleteProtectedBranchMember(ctx context.Context, pid interface{}, branch string, userID int) (*Response, error) {
+	project, err := parseID(pid)
+	if err != nil {
+		return nil, err
+	}
+	u := fmt.Sprintf("projects/%s/branches/protected/%s/members/%d", project, pathEscape(branch), userID)
+
+	req, err := s.client.NewRequest(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.client.Do(req, nil)
+}
+
+// BranchLifecycle 表示分支生命周期（tloc 统计线）。
+type BranchLifecycle struct {
+	Creator      string `json:"creator,omitempty"`
+	RefName      string `json:"ref_name,omitempty"`
+	CreateDate   *Time  `json:"create_date,omitempty"`
+	DeleteUser   string `json:"delete_user,omitempty"`
+	DeleteDate   *Time  `json:"delete_date,omitempty"`
+	LastPusher   string `json:"last_pusher,omitempty"`
+	LastPushDate *Time  `json:"last_push_date,omitempty"`
+}
+
+// GetBranchLifecycleOptions 表示 GetBranchLifecycle 的可选参数。
+type GetBranchLifecycleOptions struct {
+	BranchName *string `url:"branch_name,omitempty"`
+	TagName    *string `url:"tag_name,omitempty"`
+}
+
+// GetBranchLifecycle 查询分支生命周期（tag_name 仅在 branch_name 为空时生效）。
+func (s *BranchesService) GetBranchLifecycle(ctx context.Context, pid interface{}, opts *GetBranchLifecycleOptions) ([]*BranchLifecycle, *Response, error) {
+	project, err := parseID(pid)
+	if err != nil {
+		return nil, nil, err
+	}
+	u := fmt.Sprintf("projects/%s/tloc/branch/lifecycle", project)
+
+	req, err := s.client.NewRequest(ctx, http.MethodGet, u, opts)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var lifecycle []*BranchLifecycle
+	resp, err := s.client.Do(req, &lifecycle)
+	if err != nil {
+		return nil, resp, err
+	}
+
+	return lifecycle, resp, nil
+}

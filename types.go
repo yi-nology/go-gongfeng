@@ -17,10 +17,10 @@ type Time struct {
 
 // MarshalJSON 实现 json.Marshaler 接口。
 func (t Time) MarshalJSON() ([]byte, error) {
-	if t.Time.IsZero() {
+	if t.IsZero() {
 		return []byte("null"), nil
 	}
-	return []byte(`"` + t.Time.Format(timeLayout) + `"`), nil
+	return []byte(`"` + t.Format(timeLayout) + `"`), nil
 }
 
 // UnmarshalJSON 实现 json.Unmarshaler 接口。
@@ -62,7 +62,7 @@ func (t *Time) UnmarshalJSON(data []byte) error {
 
 // String 实现 fmt.Stringer 接口。
 func (t Time) String() string {
-	return t.Time.Format(timeLayout)
+	return t.Format(timeLayout)
 }
 
 // ListOptions 是所有列表接口通用的分页参数。

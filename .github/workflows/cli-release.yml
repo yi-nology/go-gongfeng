@@ -1,0 +1,28 @@
+name: cli release
+
+on:
+  push:
+    tags: ["cli/gongfeng/v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/gongfeng/go.mod
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          args: release --clean
+          workdir: cli/gongfeng
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

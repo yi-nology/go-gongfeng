@@ -7,6 +7,7 @@
 ## 使用前必读
 
 - [使用前必读](prepare.md) — 如何调用、返回值、认证方式、分页、iid与id的区别
+- [OAuth2 认证](oauth2.md) — 授权页、三种 grant 换 token、API/Git 访问
 
 ## 管理功能
 
@@ -35,6 +36,7 @@
 - [评论](notes.md) — MR/Issue/Commit 评论管理
 - [会话](session.md) — 获取私有令牌
 - [版本发布](releases.md) — Releases 管理
+- [代码行统计](tloc.md) — tloc 按天/用户/语言/文件的提交与行增量统计
 
 ## 代码评审
 

@@ -252,7 +252,9 @@ func TestRetryAfterForms(t *testing.T) {
 		{"http-date future", now.Add(time.Minute).UTC().Format(http.TimeFormat), true, func(d time.Duration) bool {
 			return d > 55*time.Second && d <= time.Minute
 		}},
-		{"http-date past rejected", now.Add(-time.Minute).UTC().Format(http.TimeFormat), false, nil},
+		// 过去/恰为 now 的 HTTP-date：钳 0 但 ok=true——「已过期 = 立即重试」
+		// 的 RFC 口径（ParseRetryAfter 委托后采上游语义，旧实现回落本地退避）。
+		{"http-date past clamps to zero", now.Add(-time.Minute).UTC().Format(http.TimeFormat), true, func(d time.Duration) bool { return d == 0 }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

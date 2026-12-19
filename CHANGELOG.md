@@ -4,11 +4,52 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-19
 
 ### Added
 
+- **新能力域 ×3（2026-12-19 与官方 live 文档对齐吸收）**：
+  - **branches +7**：`ProtectBranch`/`UnprotectBranch`（push/merge
+    access_level 0/30/40，有值时覆盖 developers_can_*）、保护分支成员
+    CRUD ×4（access_level 20/30/40）、`GetBranchLifecycle`（tloc 分支
+    生命周期）；
+  - **`Statistics`（tloc 代码行统计，新服务域）+7**：daily count/diff、
+    user/lang/file diff、users/:uid drilldown ×2（文档 users/:uid 与
+    users/:user_id 为占位符双拼写，同一端点）；
+  - **`OAuth2`（新服务域）+3 + `WithOAuth2Token`**：`/oauth/token` 三种
+    grant（authorization_code/refresh_token/client_credentials，form 表单，
+    不带认证头）+ `AuthorizeURL` 授权页 URL 构造 + API 访问走
+    `OAUTH-TOKEN` 头（官方 /help/oauth2「访问工蜂 Git API」节，SDK 取头
+    形态不用 query 形态）；镜像新增 docs/api/oauth2.md 与 tloc.md。
+- **`WithAnonymous()` 客户端选项**：允许空 token 构造客户端（工蜂 session
+  引导——登录/密码换 token 是唯一合法的无凭据调用），匿名模式下请求不注入
+  `PRIVATE-TOKEN` 头；非匿名空 token 仍 fail-fast。取代 CLI 侧的
+  stripTokenTransport 传输层 hack。
+- **`cli/gongfeng` 嵌套模块（v0.1.0，吸收 studyzy/gongfeng-cli 整体）**：
+  面向 AI Agent 的腾讯工蜂 CLI——输出 token 最小化（列表紧凑 JSON/详情
+  Markdown frontmatter/`--pretty` 仅供人类）、`--help` 参考卡即唯一权威
+  命令参考（枚举列全值）、配置链 flag > env > `./.gongfeng.json` >
+  `~/.gongfeng.json`、多站点按 `git remote -v` host 自动选站（不匹配即
+  报错不静默连错站）、`skill init` 向 10 种 AI 工具目录写 SKILL.md、
+  反射覆盖测试钉住「SDK 全部 option 字段 ⇔ CLI flag」；命令面覆盖
+  v0.7.0 SDK 全量（branch 保护族 8 条 / stats(tloc) 族 7 条 /
+  auth oauth2-token + authorize-url / 全局 `--oauth-token`）；GoReleaser 发
+  `cli/gongfeng/v*` 版本线（6 二进制 + checksums）。
+- 仓库基建：AGENTS.md（权威规范：依赖白名单/wire 契约纪律/双模块两阶段
+  发布纪律/CLI 三面同源规则）、Makefile（check/check-cli）、go.work、
+  CI 双模块化（GOWORK=off 分模块）、API 金样测试
+  （`docs/api-surface.txt`，147 方法面，`TestGoldenSurfaceMatches`）。
+
 ### Changed
+
+- **Retry-After 解析委托 oekit 单源**：`retryAfter` 迁
+  `oekit/concurrency/retry/httpx.ParseRetryAfter`（RFC 9110 双形态；语义
+  变更一处——过去/恰为 now 的 HTTP-date 从「回落本地退避」改为「钳 0 =
+  立即重试」的 RFC 口径，负数秒与溢出值仍拒绝）。
+- 依赖：`oekit/concurrency` v0.51.0 新增（Retry-After 解析委托线；pkg 地板维持上游追平轮的 v0.82.0）。
+- README：stale 的 `oekiterrors.Errorf` 表述修正（v0.4.0 起为 stdlib
+  fmt.Errorf）；「升级上游」节删除（本仓自 2026-12-19 起为主干，不再跟随
+  上游整体覆盖，上游修复按需手工收编）。
 
 ### Fixed
 

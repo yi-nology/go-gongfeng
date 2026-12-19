@@ -39,8 +39,12 @@ type Client struct {
 	// baseURL 是 API 的基础 URL，包含 /api/v3/ 路径。
 	baseURL *url.URL
 
-	// token 是用于认证的 PRIVATE-TOKEN。
+	// token 是用于认证的凭据（Private Token 或 OAuth2 access token）。
 	token string
+
+	// tokenHeader 是认证头名称，默认 PRIVATE-TOKEN；WithOAuth2Token 时为
+	// OAUTH-TOKEN。
+	tokenHeader string
 
 	// httpClient 是执行 HTTP 请求的客户端。
 	httpClient *http.Client
@@ -56,6 +60,11 @@ type Client struct {
 	// 重试（默认）；上限 maxRetryAttempts。retryBaseDelay 是指数退避基数。
 	retryMax       int
 	retryBaseDelay time.Duration
+
+	// anonymous 是匿名模式：允许空 token 构造（工蜂 session 引导——登录/
+	// 密码换 token 是唯一合法的无凭据调用）。匿名模式下 NewRequest 不注入
+	// PRIVATE-TOKEN 头。
+	anonymous bool
 
 	// Services
 
@@ -75,10 +84,15 @@ type Client struct {
 	Repositories   *RepositoriesService
 	Reviews        *ReviewsService
 	Session        *SessionService
+	Statistics     *StatisticsService
 	Tags           *TagsService
 	Users          *UsersService
 	Watchers       *WatchersService
 	Webhooks       *WebhooksService
+
+	// OAuth2 处理 /oauth/ 前缀的认证端点（authorize/token，不在 /api/v3/
+	// 前缀内）。
+	OAuth2 *OAuth2Service
 }
 
 // ClientOptionFunc 是客户端的函数式选项。
@@ -127,30 +141,56 @@ func WithLogger(logger Logger) ClientOptionFunc {
 	}
 }
 
-// NewClient 创建一个工蜂 API 客户端。token 为用户的 Private Token。
-func NewClient(token string, options ...ClientOptionFunc) (*Client, error) {
-	if strings.TrimSpace(token) == "" {
-		return nil, oekiterrors.New("gongfeng: token is required")
+// WithAnonymous 允许空 token 构造客户端（工蜂 session 引导：登录/密码换
+// token 是唯一合法的无凭据调用）。非匿名模式下 NewClient 的空 token 仍
+// fail-fast；匿名模式下 NewRequest 不注入 PRIVATE-TOKEN 头，服务端按未
+// 认证请求处理。仅会话引导应使用本选项。
+func WithAnonymous() ClientOptionFunc {
+	return func(c *Client) error {
+		c.anonymous = true
+		return nil
 	}
+}
 
+// WithOAuth2Token 将认证凭据切换为 OAuth2 access token：API 请求改走
+// OAUTH-TOKEN 头（官方文档 /help/oauth2「访问工蜂 Git API」节）；SDK 取头
+// 形态，不用 access_token query 形态。NewClient 的空 token 校验在选项应用
+// 之后，故 WithOAuth2Token("token") 同样满足校验。
+func WithOAuth2Token(token string) ClientOptionFunc {
+	return func(c *Client) error {
+		c.token = token
+		c.tokenHeader = "OAUTH-TOKEN"
+		return nil
+	}
+}
+
+// NewClient 创建一个工蜂 API 客户端。token 为用户的 Private Token；传空
+// 时须同时给 WithAnonymous()（session 引导），否则 fail-fast。
+func NewClient(token string, options ...ClientOptionFunc) (*Client, error) {
 	c := &Client{
 		token:          token,
+		tokenHeader:    "PRIVATE-TOKEN",
 		userAgent:      userAgent,
 		logger:         NewNoopLogger(),
 		retryMax:       1,
 		retryBaseDelay: defaultRetryBaseDelay,
 	}
 
-	// 设置默认 BaseURL
+	// 设置默认 BaseURL（选项可整体覆盖）
 	if err := c.setBaseURL(DefaultBaseURL); err != nil {
 		return nil, err
 	}
 
-	// 应用选项
+	// 先应用选项（WithAnonymous 等改变校验语义的选项须先就位）
 	for _, opt := range options {
 		if err := opt(c); err != nil {
 			return nil, err
 		}
+	}
+
+	// token 校验在选项应用之后：匿名模式豁免（session 引导）
+	if strings.TrimSpace(c.token) == "" && !c.anonymous {
+		return nil, oekiterrors.New("gongfeng: token is required")
 	}
 
 	if c.httpClient == nil {
@@ -174,10 +214,12 @@ func NewClient(token string, options ...ClientOptionFunc) (*Client, error) {
 	c.Repositories = &RepositoriesService{client: c}
 	c.Reviews = &ReviewsService{client: c}
 	c.Session = &SessionService{client: c}
+	c.Statistics = &StatisticsService{client: c}
 	c.Tags = &TagsService{client: c}
 	c.Users = &UsersService{client: c}
 	c.Watchers = &WatchersService{client: c}
 	c.Webhooks = &WebhooksService{client: c}
+	c.OAuth2 = &OAuth2Service{client: c}
 
 	return c, nil
 }
@@ -218,6 +260,17 @@ func (c *Client) setBaseURL(urlStr string) error {
 	c.baseURL = baseURL
 
 	return nil
+}
+
+// rootURL 返回去掉 /api/v3/ 路径后缀的站点根 URL 副本。OAuth2 端点在
+// 站点根 /oauth/ 下，不在 /api/v3/ 前缀内。
+func (c *Client) rootURL() *url.URL {
+	u := *c.baseURL
+	u.Path = strings.TrimSuffix(u.Path, apiVersionPath+"/")
+	if u.RawPath != "" {
+		u.RawPath = strings.TrimSuffix(u.RawPath, apiVersionPath+"/")
+	}
+	return &u
 }
 
 // Response 包装 http.Response，附加工蜂 API 的分页信息。
@@ -293,7 +346,9 @@ func (c *Client) NewRequest(ctx context.Context, method, path string, body inter
 	u.Path = c.baseURL.Path + unescaped
 
 	reqHeaders := make(http.Header)
-	reqHeaders.Set("PRIVATE-TOKEN", c.token)
+	if c.token != "" {
+		reqHeaders.Set(c.tokenHeader, c.token)
+	}
 	reqHeaders.Set("User-Agent", c.userAgent)
 
 	var reqBody io.Reader
@@ -419,7 +474,7 @@ func (c *Client) retryable(req *http.Request, resp *Response, err error) bool {
 	if resp == nil || resp.Response == nil {
 		return err != nil
 	}
-	switch resp.Response.StatusCode {
+	switch resp.StatusCode {
 	case http.StatusTooManyRequests,
 		http.StatusInternalServerError,
 		http.StatusBadGateway,
