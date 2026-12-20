@@ -6,6 +6,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.7.2] - 2026-12-20
 
+### Added（cli/gongfeng/v0.1.4）
+
+- CLI `branch protect` 追加 `--allow-force-push` /
+  `--code-owner-approval-required`（镜像补全面透传；flag⇔SDK-option
+  覆盖不变量随 v0.7.2 新字段回绿）；`branch protect` 的 request-level
+  wire 钉补 extended-fields 用例；CLI go.mod require 抬 v0.7.2。
+
+### Changed
+
 ### Changed
 
 - **保护分支 typed 面镜像补全**（下游 go-git-platform extras raw 面 wire

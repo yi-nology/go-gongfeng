@@ -73,6 +73,8 @@ var (
 	exPBDevMerge      bool
 	exPBPushLevel     int
 	exPBMergeLevel    int
+	exPBAllowForce    bool
+	exPBCodeOwner     bool
 	exPBPage          int
 	exPBPerPage       int
 	exPBUserID        int
@@ -100,7 +102,7 @@ var exBranchProtectedShowCmd = addedCommand(&cobra.Command{
 var exBranchProtectCmd = addedCommand(&cobra.Command{
 	Use:   "protect <branch_name>",
 	Short: "设置保护分支",
-	Long:  "--push-access-level/--merge-access-level（0/30/40）有值时覆盖 --developers-can-push/--developers-can-merge 布尔开关（官方文档）。",
+	Long:  "--push-access-level/--merge-access-level（0/30/40）有值时覆盖 --developers-can-push/--developers-can-merge 布尔开关（官方文档）；--allow-force-push/--code-owner-approval-required 官方文档未列可选值（镜像补全面，服务端忽略与否留 live 实证）。",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		requireProjectID()
@@ -116,6 +118,12 @@ var exBranchProtectCmd = addedCommand(&cobra.Command{
 		}
 		if cmd.Flags().Changed("merge-access-level") {
 			opts.MergeAccessLevel = gongfeng.Ptr(exPBMergeLevel)
+		}
+		if cmd.Flags().Changed("allow-force-push") {
+			opts.AllowForcePush = gongfeng.Ptr(exPBAllowForce)
+		}
+		if cmd.Flags().Changed("code-owner-approval-required") {
+			opts.CodeOwnerApprovalRequired = gongfeng.Ptr(exPBCodeOwner)
 		}
 		if _, err := apiClient.Branches.ProtectBranch(context.Background(), projectID(), args[0], opts); err != nil {
 			exitWithAPIError(err)
@@ -621,6 +629,8 @@ func init() {
 	exBranchProtectCmd.Flags().BoolVar(&exPBDevMerge, "developers-can-merge", false, "开发者是否可合并")
 	exBranchProtectCmd.Flags().IntVar(&exPBPushLevel, "push-access-level", 0, "推送权限等级，有值时覆盖 --developers-can-push（枚举：0/30/40）")
 	exBranchProtectCmd.Flags().IntVar(&exPBMergeLevel, "merge-access-level", 0, "合并权限等级，有值时覆盖 --developers-can-merge（枚举：0/30/40）")
+	exBranchProtectCmd.Flags().BoolVar(&exPBAllowForce, "allow-force-push", false, "是否允许强推（官方文档未列可选值）")
+	exBranchProtectCmd.Flags().BoolVar(&exPBCodeOwner, "code-owner-approval-required", false, "是否需要 code owner 评审（官方文档未列可选值）")
 	exBranchProtectedMembersCmd.Flags().IntVar(&exPBPage, "page", 0, "页码，默认 1")
 	exBranchProtectedMembersCmd.Flags().IntVar(&exPBPerPage, "per-page", 0, "每页条数，1-100，默认 20")
 	exBranchProtectedMemberAddCmd.Flags().IntVar(&exPBUserID, "user-id", 0, "成员用户 ID（必需）")

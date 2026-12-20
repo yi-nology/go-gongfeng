@@ -356,6 +356,14 @@ func TestAddedCommandsReachSDK(t *testing.T) {
 			wantBody: map[string]interface{}{"developers_can_push": true, "merge_access_level": float64(40)},
 		},
 		{
+			// v0.7.2 镜像补全面：官方文档未列字段的 wire 透传。
+			name:     "branch protect extended fields",
+			args:     []string{"branch", "protect", "main", "--allow-force-push", "--code-owner-approval-required"},
+			resp:     "",
+			wantPath: "/api/v3/projects/123/repository/branches/main/protect",
+			wantBody: map[string]interface{}{"allow_force_push": true, "code_owner_approval_required": true},
+		},
+		{
 			name:     "branch unprotect",
 			args:     []string{"branch", "unprotect", "main"},
 			resp:     "",
