@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] - 2026-12-20
+
+### Added
+
+- **`RetryAfter(err) (time.Duration, bool)` 导出助手**：从错误链的
+  ErrorResponse 响应头解析 Retry-After 建议（RFC 9110 双形态，与
+  WithRetry 内部退避同一解析单源）——WithRetry 关闭时消费方可据此自行
+  退避，对称 StatusCode/Is* 出口面（对比 go-github 错误面设计审出的
+  缺口）。go-gongfeng v0.7.2 之下不可用。
+- **热路径 benchmark 基线**（bench_test.go：NewRequest 28 allocs /
+  本地往返 105 / 写路径 117——分配数为稳定指标，wall time 受测试调度
+  噪声影响大；首次建立，供后续优化对照）。
+- `scripts/wire-audit.py`：docs/api 镜像 vs SDK 路由全量比对工具化
+  （当年一次性 /tmp 脚本转正；当前基线 106 镜像端点 vs 104 SDK 路由，
+  sdk-only=0，doc-only=2 条已注记文档侧笔误）。
+
 ## [0.7.2] - 2026-12-20
 
 ### Added（cli/gongfeng/v0.1.4）

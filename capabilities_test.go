@@ -350,3 +350,28 @@ func TestRetryStopsOnContextCancel(t *testing.T) {
 		t.Fatalf("attempts = %d, want 0 (canceled request must not even send)", got)
 	}
 }
+
+// TestRetryAfterHelper 钉 RetryAfter 助手：从错误链读响应头双形态；
+// 非限流错误与头缺失返回 (0,false)。
+func TestRetryAfterHelper(t *testing.T) {
+	hdr := func(v string) *http.Response {
+		resp := &http.Response{Header: http.Header{}, StatusCode: http.StatusTooManyRequests}
+		resp.Header.Set("Retry-After", v)
+		return resp
+	}
+	wrap := func(r *http.Response) error {
+		return &ErrorResponse{Response: r, Message: "rate limited"}
+	}
+	if d, ok := RetryAfter(wrap(hdr("7"))); !ok || d != 7*time.Second {
+		t.Fatalf("delay-seconds: %v %v, want 7s true", d, ok)
+	}
+	if d, ok := RetryAfter(wrap(hdr("0"))); !ok || d != 0 {
+		t.Fatalf("zero: %v %v, want 0 true", d, ok)
+	}
+	if _, ok := RetryAfter(wrap(hdr(""))); ok {
+		t.Fatal("missing header: ok=true, want false")
+	}
+	if _, ok := RetryAfter(errors.New("plain")); ok {
+		t.Fatal("non-ErrorResponse: ok=true, want false")
+	}
+}

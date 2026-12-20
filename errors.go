@@ -43,6 +43,18 @@ func IsRateLimited(err error) bool {
 	return ok && code == http.StatusTooManyRequests
 }
 
+// RetryAfter 从错误链中的 ErrorResponse 响应头解析 Retry-After 建议等待
+// 时长（RFC 9110 双形态；与 WithRetry 内部退避同一解析单源）。非限流/
+// 降级错误或头缺失时 (0, false)。WithRetry 关闭时消费方可据此自行退避
+// ——对称 StatusCode/Is* 助手的出口面。
+func RetryAfter(err error) (time.Duration, bool) {
+	var er *ErrorResponse
+	if !errors.As(err, &er) || er.Response == nil {
+		return 0, false
+	}
+	return retryhttpx.ParseRetryAfter(er.Response.Header.Get("Retry-After"), time.Now())
+}
+
 // retryAfter 从 429/503 响应里解析 Retry-After：委托 oekit concurrency
 // retry/httpx.ParseRetryAfter（RFC 9110 双形态单源；秒数含 "0"、HTTP-date
 // 过去/恰为 now 钳 0 但 ok=true——「已过期 = 立即重试」的 RFC 口径；负数
