@@ -12,6 +12,6 @@ require (
 require (
 	github.com/google/go-querystring v1.2.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
-	github.com/oekit/concurrency v0.51.0 // indirect
-	github.com/oekit/pkg v0.83.0 // indirect
+	github.com/oekit/concurrency v0.52.0 // indirect
+	github.com/oekit/pkg v0.85.0 // indirect
 )
