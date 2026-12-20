@@ -13,7 +13,10 @@ oagentkit 全矩阵——本仓是公共 SDK，依赖传递给全部下游。已
 （勿再评估）：guardx/egress（BaseURL 由消费方控制，self-hosted 工蜂实例
 是合法私网场景）、logx（自有最小 kv Logger 注入面，引 logx 会变硬依赖）、
 distlock/locallock（pkg v0.84.0 #801 单机 Locker——SDK 无锁消费点：同步
-设计零共享状态，批量有界并发归消费方）。
+设计零共享状态，批量有界并发归消费方）、kv 中立面（pkg v0.85.0 #806
+Store/LocalStore——无状态客户端无 KV 面）、gopool 溢出策略/shedding
+可观测（concurrency v0.52.0 #520——SDK 零 goroutine，Go/CtxGo 加
+error 返回值的 BREAKING 对本仓零触达）。
 
 三条具体规则：
 
