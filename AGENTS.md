@@ -11,7 +11,9 @@
 上层模块（httpx/bootstrap/hertz/kitex/gorm/redis/registry 等）与
 oagentkit 全矩阵——本仓是公共 SDK，依赖传递给全部下游。已裁决不引入
 （勿再评估）：guardx/egress（BaseURL 由消费方控制，self-hosted 工蜂实例
-是合法私网场景）、logx（自有最小 kv Logger 注入面，引 logx 会变硬依赖）。
+是合法私网场景）、logx（自有最小 kv Logger 注入面，引 logx 会变硬依赖）、
+distlock/locallock（pkg v0.84.0 #801 单机 Locker——SDK 无锁消费点：同步
+设计零共享状态，批量有界并发归消费方）。
 
 三条具体规则：
 
