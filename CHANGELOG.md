@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.4] - 2026-12-22
+
+### Changed
+
+- **oekit 地板随行**：`github.com/oekit/pkg` v0.85.0 → v0.86.0、
+  `github.com/oekit/concurrency` v0.52.0 → v0.53.0。concurrency
+  v0.53.0 删除了 `retry/httpx.ParseRetryAfter` 兼容薄转发（规范单源为
+  `pkg/httpjson.ParseRetryAfter`）：`RetryAfter` 导出助手与内部退避
+  解析均迁移至 `pkg/httpjson.ParseRetryAfter`（语义不变——RFC 9110 双
+  形态、0 秒成立、过去时刻钳 0、坏值拒绝）；`retry/httpx` 的
+  `Retryable` / `IsTransportRetryable` 判定原语继续使用。服务端行为
+  零变化。
+
 ## [0.7.3] - 2026-12-20
 
 ### Added
